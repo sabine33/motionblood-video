@@ -10,6 +10,8 @@
 
 *Turn version-controlled YAML specs into deterministic MP4s at native Blood speed.*
 
+▶ **[Watch the 30-second MotionBlood intro film](https://github.com/sabine33/MotionBlood/raw/main/examples/intro/intro.mp4)**
+
 </div>
 
 ## What this repo is
