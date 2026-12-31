@@ -110,4 +110,6 @@ cd MotionBlood && blood pkg fetch && blood build -o motionblood
 - **Engine & examples:** [sabine33/MotionBlood](https://github.com/sabine33/MotionBlood)
 - **Releases:** [MotionBlood v1.0.0](https://github.com/sabine33/MotionBlood/releases/tag/v1.0.0)
 - **Schema:** `motionblood/v1`
+**Topics:** `blood-lang` · `video-as-code` · `yaml` · `video-rendering` · `cli` · `motion-graphics` · `ai-agents` · `deterministic-video`
+
 - **License:** MIT
