@@ -1,0 +1,14 @@
+{
+  "name": "motionblood",
+  "version": "1.0.0",
+  "description": "Create, validate, debug and render MotionBlood MotionScript videos from an AI agent: schema motionblood/v1, YAML video-as-code, 2D + native 3D, deterministic frames and MP4.",
+  "author": {
+    "name": "MotionBlood contributors",
+    "url": "https://github.com/sabine33"
+  },
+  "homepage": "https://github.com/sabine33/motionblood-video",
+  "repository": "https://github.com/sabine33/motionblood-video",
+  "license": "MIT",
+  "keywords": ["skills", "motionblood", "motionscript", "video-as-code", "yaml", "video", "animation", "motion-graphics", "blood-lang"],
+  "skills": ["./"]
+}

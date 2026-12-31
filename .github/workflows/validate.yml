@@ -1,0 +1,47 @@
+name: Validate skill
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check skill files and frontmatter
+        run: |
+          set -euo pipefail
+          test -f SKILL.md
+          test -f references/cheatsheet.md
+          test -f references/cookbook.md
+          test -f references/troubleshooting.md
+          test -f references/3d.md
+          test -f references/full-schema-example.yaml
+          head -1 SKILL.md | grep -q '^---$'
+          grep -q '^name: motionblood-video$' SKILL.md
+          grep -q '^description:' SKILL.md
+      - name: Check JSON manifests
+        run: |
+          python3 -m json.tool .claude-plugin/plugin.json >/dev/null
+          python3 -m json.tool .claude-plugin/marketplace.json >/dev/null
+      - name: Check full-schema YAML parses
+        run: python3 -c "import yaml; yaml.safe_load(open('references/full-schema-example.yaml')); print('yaml ok')"
+      - name: Check relative markdown links
+        run: |
+          python3 - <<'PY'
+          import re, os, sys
+          bad = []
+          for path in ['README.md','SKILL.md','references/cheatsheet.md','references/cookbook.md','references/troubleshooting.md','references/3d.md']:
+              text = open(path, encoding='utf-8').read()
+              for link in re.findall(r'\]\(([^)#]+)\)', text):
+                  if link.startswith(('http://','https://','mailto:')): continue
+                  target = os.path.normpath(os.path.join(os.path.dirname(path), link))
+                  if not os.path.exists(target):
+                      bad.append((path, link, target))
+          if bad:
+              print('broken links:', bad); sys.exit(1)
+          print('links ok')
+          PY

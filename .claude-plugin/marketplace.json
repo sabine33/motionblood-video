@@ -1,0 +1,25 @@
+{
+  "name": "motionblood-video",
+  "description": "Agent skill for MotionBlood — declarative YAML video-as-code engine written in Blood.",
+  "owner": {
+    "name": "MotionBlood contributors",
+    "url": "https://github.com/sabine33"
+  },
+  "plugins": [
+    {
+      "name": "motionblood",
+      "description": "Create, validate, debug and render MotionBlood MotionScript videos from an AI agent: schema motionblood/v1, 2D + native 3D, deterministic frames and MP4.",
+      "version": "1.0.0",
+      "source": "./",
+      "skills": ["./"],
+      "author": {
+        "name": "MotionBlood contributors",
+        "url": "https://github.com/sabine33"
+      },
+      "homepage": "https://github.com/sabine33/motionblood-video",
+      "repository": "https://github.com/sabine33/motionblood-video",
+      "license": "MIT",
+      "keywords": ["skills", "motionblood", "motionscript", "video-as-code", "yaml", "animation", "motion-graphics", "blood-lang"]
+    }
+  ]
+}

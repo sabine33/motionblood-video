@@ -1,0 +1,338 @@
+# MotionBlood full-schema sample — self-contained, strict-valid,
+# schema motionblood/v1 only. Run:
+#   motionblood check full-schema-example.yaml
+#   motionblood lint  full-schema-example.yaml
+#   motionblood frame full-schema-example.yaml --composition main --time 1.5s --output /tmp/fs.png
+# The asset-backed variant lives in the repo at examples/full-schema/video.yaml.
+schema: motionblood/v1
+validation: strict
+default_composition: main
+default_timeline: film
+project:
+  name: "MotionBlood Full Schema Sample"
+  settings:
+    width: 960
+    height: 540
+    fps: 30
+    duration: 6s
+    background: "#0b1020"
+    color:
+      palette:
+        ink: "#f8fafc"
+        sky: "#38bdf8"
+        coral: "#fb7185"
+        gold: "#fbbf24"
+        panel: "#16233f"
+    defaults:
+      color: "#f8fafc"
+      font_size: 20
+      opacity: 1
+variables:
+  headline: "FULL SCHEMA"
+  subtitle: "MotionBlood supported subset"
+  accent: "$sky"
+components:
+  badge:
+    params:
+      label: {default: "NEW", required: false}
+      tint: {default: "$coral", required: false}
+    objects:
+      - id: badge_bg
+        type: rounded-rect
+        size: [120, 36]
+        corner_radius: 18
+        style: {fill: "{{tint}}"}
+      - id: badge_label
+        type: text
+        text: "{{label}}"
+        anchor: center
+        position: [60, 18]
+        style: {font_size: 16, color: "#0b1020", align: center}
+compositions:
+  - id: main
+    duration: 4s
+    background: "#0b1020"
+    camera:
+      zoom: 1.0
+      target: [480, 270]
+      position: [0, 0]
+      rotation: 0
+      animate:
+        - {property: camera.zoom, from: 1.0, to: 1.06, start: 0s, duration: 4s, easing: ease-in-out}
+    effects:
+      - {type: vignette, amount: 0.3, radius: 0.55, softness: 0.45}
+      - {type: grain, amount: 0.02, seed: 7}
+      - {type: chromatic_aberration, amount: 1.0, angle_degrees: 0}
+    layers:
+      - id: backdrop
+        order: 0
+        opacity: 1
+        objects:
+          - id: bg
+            type: rect
+            position: [0, 0]
+            size: [960, 540]
+            style:
+              gradient:
+                type: linear
+                from: [0, 0]
+                to: [960, 540]
+                stops:
+                  - {offset: 0.0, color: "#0b1020"}
+                  - {offset: 1.0, color: "#1e293b"}
+          - id: stripe_panel
+            type: rounded-rect
+            position: [40, 40]
+            size: [880, 120]
+            corner_radius: 20
+            style:
+              pattern: {type: stripes, period: 24, duty: 0.5, angle: 25, color_a: "#16233f", color_b: "#1b2b4a"}
+              stroke: "$sky"
+              stroke_width: 2
+      - id: shapes
+        order: 1
+        objects:
+          - id: card
+            type: rounded-rect
+            position: [60, 200]
+            size: [250, 180]
+            corner_radius: 16
+            style:
+              gradient:
+                type: radial
+                center: ["50%", "50%"]
+                radius: "70%"
+                stops:
+                  - {offset: 0.0, color: "#1d4ed8"}
+                  - {offset: 1.0, color: "#0f172a"}
+              stroke: "$sky"
+              stroke_width: 2
+              dash: [10, 6]
+              cap: butt
+              join: miter
+              strokes:
+                - {color: "#0f172a", width: 6}
+            animations:
+              - {preset: slide-in-left, start: 0s, duration: 0.6s, amount: 160, easing: ease-out}
+              - {property: opacity, from: 0, to: 1, start: 0s, duration: 0.5s, easing: ease-out}
+          - id: orb
+            type: circle
+            anchor: center
+            position: [420, 290]
+            size: [120, 120]
+            style:
+              fill: "$gold"
+              stroke: "#7c2d12"
+              stroke_width: 3
+            animations:
+              - {property: y, from: 290, to: 250, start: 0s, duration: 2s, easing: ease-in-out, yoyo: true, repeat: infinite}
+              - {preset: pop-in, start: 0.2s, duration: 0.7s, easing: ease-out}
+          - id: ring
+            type: ellipse
+            anchor: center
+            position: [620, 290]
+            size: [150, 90]
+            style: {stroke: "$coral", stroke_width: 5, cap: round, join: round}
+            animations:
+              - {property: rotation, from: 0, to: 360, start: 0s, duration: 4s, easing: linear, repeat: infinite}
+          - id: line1
+            type: line
+            position: [60, 410]
+            size: [300, 2]
+            closed: false
+            style: {stroke: "$sky", stroke_width: 2, dash: [8, 6]}
+          - id: hexagon
+            type: polygon
+            sides: 6
+            position: [430, 390]
+            size: [70, 70]
+            style: {fill: "#0ea5e9", stroke: "#e0f2fe", stroke_width: 2}
+            animations:
+              - {preset: spin, start: 0s, duration: 4s, amount: 180, repeat: infinite}
+          - id: star_shape
+            type: star
+            anchor: center
+            pivot: center
+            position: [560, 420]
+            size: [70, 70]
+            star_points: 5
+            inner_radius: 0.45
+            style: {fill: "$gold", stroke: "#78350f", stroke_width: 2}
+            animations:
+              - {preset: pulse, start: 0s, duration: 1.5s, amount: 1.15, yoyo: true, repeat: infinite}
+          - id: morph_path
+            type: path
+            position: [660, 360]
+            path: "M 0 40 L 30 0 L 60 40 L 30 80 Z"
+            style: {fill: "#a78bfa", stroke: "#ede9fe", stroke_width: 1}
+            animations:
+              - property: path
+                start: 0s
+                duration: 3s
+                easing: ease-in-out
+                repeat: infinite
+                yoyo: true
+                keyframes:
+                  - {time: 0s, value: "M 0 40 L 30 0 L 60 40 L 30 80 Z", easing: ease-in-out}
+                  - {time: 1.5s, value: "M 30 0 L 60 40 L 30 80 L 0 40 Z"}
+          - id: emblem_path
+            type: path
+            position: [780, 200]
+            path: "M 40 0 L 55 28 L 86 30 L 62 52 L 70 84 L 40 66 L 10 84 L 18 52 L -6 30 L 25 28 Z"
+            style: {fill: "$gold", stroke: "#78350f", stroke_width: 2}
+            animations:
+              - {preset: fade-in, start: 0.4s, duration: 0.8s}
+          - id: walker
+            type: group
+            position: [340, 210]
+            children:
+              - id: body
+                type: rect
+                position: [0, 20]
+                size: [24, 60]
+                style: {fill: "$sky"}
+              - id: head
+                type: circle
+                anchor: center
+                position: [12, 8]
+                size: [24, 24]
+                style: {fill: "$ink"}
+              - id: trail
+                type: circle
+                parent: walker
+                anchor: center
+                position: [-40, 70]
+                size: [10, 10]
+                style: {fill: "$coral"}
+            animations:
+              - property: x
+                start: 0s
+                duration: 4s
+                expression: "340 + 40*sin(time*2)"
+          - id: badge_inst
+            type: instance
+            component: badge
+            position: [70, 130]
+            props: {label: "NEW", tint: "$coral"}
+          - id: text_block
+            type: text
+            position: [40, 155]
+            text: "${headline}"
+            style: {font_size: 44, color: "$ink", letter_spacing: 2}
+            text_reveal: {mode: characters, start: 0.1s, duration: 1.0s}
+          - id: sub_block
+            type: text
+            position: [60, 440]
+            text: "${subtitle}"
+            style: {font_size: 20, color: "$sky", align: left}
+            animations:
+              - {preset: slide-in-up, start: 0.5s, duration: 0.8s, amount: 40, easing: ease-out}
+          - id: spans_text
+            type: text
+            position: [620, 460]
+            spans:
+              - {text: "BLOOD ", font_size: 18, color: "$coral"}
+              - {text: "ENGINE", font_size: 18, color: "$gold"}
+            style: {letter_spacing: 1}
+      - id: fg
+        order: 2
+        opacity: 0.9
+        blend_mode: normal
+        objects:
+          - id: shimmer
+            type: ellipse
+            anchor: center
+            position: [480, 100]
+            size: [200, 26]
+            style:
+              gradient:
+                type: radial
+                center: ["50%", "50%"]
+                radius: "50%"
+                stops:
+                  - {offset: 0.0, color: "rgba(56, 189, 248, 0.5)"}
+                  - {offset: 1.0, color: "rgba(56, 189, 248, 0.0)"}
+            effects:
+              - {type: glow, radius: 6, color: [56, 189, 248, 180], intensity: 0.6}
+            animations:
+              - {property: x, from: 480, to: 500, start: 0s, duration: 4s, easing: ease-in-out, yoyo: true, repeat: infinite}
+  - id: scene3d
+    duration: 3s
+    background: "#050914"
+    camera:
+      projection: perspective
+      fov: 42
+      position: [0, 24, 90]
+      target: [0, 0, 0]
+      near: 2
+      far: 6000
+      sky: space
+      sky_density: 1.0
+      sky_seed: 4
+      sky_nebula: 0.2
+      bloom: 0.8
+      bloom_threshold: 0.72
+      bloom_radius: 20
+      exposure: 1.05
+    layers:
+      - id: space
+        objects:
+          - {id: key, type: light, position: [20, 30, 20], light: {kind: point, color: "#fff0d2", intensity: 2.5}}
+          - {id: ambient, type: light, position: [0, 0, 0], light: {kind: ambient, color: "#334155", intensity: 0.4}}
+          - id: sun
+            type: mesh
+            position: [0, 0, 0]
+            rotation: [0, 0, 0]
+            scale: [1, 1, 1]
+            mesh:
+              primitive: sphere
+              radius: 9
+              segments: 48
+              rings: 24
+              material: {pattern: sun, color: "#ffd166", color2: "#f97316", color3: "#fef3c7", emissive_strength: 1.6}
+            animations:
+              - {property: rotation.y, from: 0, to: 360, start: 0s, duration: 3s, easing: linear, repeat: infinite}
+          - id: planet
+            type: mesh
+            position: [26, 0, 0]
+            mesh:
+              primitive: sphere
+              radius: 5
+              material: {pattern: earth, color: "#1d4ed8", color2: "#16a34a", color3: "#f8fafc", atmosphere: "#7dd3fc", atmosphere_strength: 0.7}
+            animations:
+              - {property: position.y, from: 0, to: 2, start: 0s, duration: 3s, easing: ease-in-out, yoyo: true, repeat: infinite}
+          - id: ring
+            type: mesh
+            position: [26, 0, 0]
+            rotation: [20, 0, 15]
+            mesh:
+              primitive: torus
+              radius: 9
+              inner_radius: 1
+              material: {pattern: rings, color: "#e2e8f0", color2: "#94a3b8", opacity: 0.6, double_sided: true}
+  - id: outro
+    duration: 2s
+    background: "#10151f"
+    layers:
+      - id: stage
+        objects:
+          - id: bye
+            type: text
+            text: "THE END"
+            anchor: center
+            position: [480, 270]
+            style: {font_size: 52, color: "$gold", align: center}
+            animations:
+              - {preset: bounce-in, start: 0.1s, duration: 0.9s, amount: 80, easing: ease-out}
+              - {preset: shake, start: 0.1s, duration: 0.4s, amount: 6}
+timelines:
+  - id: film
+    duration: 6s
+    timebase: "30"
+    work_area: {start: 0s, end: 6s}
+    tracks:
+      - id: picture
+        order: 0
+        clips:
+          - {id: c1, composition: main, start: 0s, duration: 4s}
+          - {id: c2, composition: outro, start: 4s, duration: 2s}
