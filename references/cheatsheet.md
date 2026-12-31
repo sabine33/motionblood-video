@@ -82,9 +82,20 @@ project dir; absolute paths and `@...` passed through. `assets` lists
 (fill/stroke/width/opacity attrs, viewBox). `image` decodes through Blood
 `image` (PNG/JPEG; RGB/RGBA) once per process, nearest-neighbour sampling.
 
-`fonts:` registry / `style.font` / `font_family` / `font_weight` /
-`font_fallbacks` are accepted but geometrically ignored (embedded bitmap font
-is always used). Font assets are not required for text.
+Fonts (native TrueType, no libraries):
+```yaml
+assets:
+  brand: {type: font, src: "assets/Brand-Bold.ttf"}
+fonts:
+  - {family: "Brand", weight: 700, asset: brand}
+# style.font: "@brand" | "assets/Brand-Bold.ttf" | font_family: "Brand" + font_weight: 700
+```
+Default when no font resolves: embedded **Hack** (MIT) Regular/Bold (Latin-1,
+punctuation, arrows, math, box drawing subset). `.ttf` (`glyf` + cmap 4/6/12 +
+optional `kern`) supported; CFF `.otf`, variable fonts and shaping/ligatures
+are not. Missing glyphs fall back to Hack. Audio assets (`type: audio`, WAV
+PCM) auto-mux into MP4 from timeline `asset:` clips / project audio asset /
+`render --audio FILE`.
 
 Components:
 ```yaml
@@ -229,14 +240,14 @@ Allowed style keys (`STYLE_KEYS`): `fill`, `color`, `gradient`, `pattern`,
   `join`: miter/round/bevel accepted; miter_limit ignored).
 * `strokes`: list of `{color, width, join}` layered passes drawn before the
   legacy single `stroke` (bottom first).
-* Text style: `font_size` (glyph cell px, default -1 → 32 at render),
-  `color` (falls back to `fill` then white), `align` (`left` default,
-  `center`, `right` — inside `size` width / intrinsic box), `letter_spacing`
-  (extra px per char, default 0), `line_height` (multiplier, default 1.2;
-  line advance = `font_size * line_height * 1.15`), `wrap` (bool, default
-  false), `max_width` (wrap width; note renderer uses box width `st.size.0`
-  for wrap checks, `max_width` currently only lint check; set `size:` with
-  `wrap: true` to wrap). `style.font*` accepted/ignored.
+* Text style: `font_size` (em px, default -1 → 32 at render), `color` (falls
+  back to `fill` then white), `align` (`left` default, `center`, `right` —
+  inside `size` width / intrinsic box), `letter_spacing` (extra px per glyph,
+  default 0), `line_height` (multiplier, default 1.2; line advance =
+  `font_size * line_height * 1.15`), `wrap` (bool, default false), `max_width`
+  (wrap width when `wrap` has no explicit box width; the renderer uses box
+  width `st.size.0` with `max_width` fallback when style.wrap), `font` /
+  `font_family` / `font_weight` (TrueType font selection, see §3).
 
 ## 7. Animations
 
@@ -307,11 +318,12 @@ animations:
   text_path_offset: 0
 ```
 
-* Embedded 8×8 bitmap font (public domain). ASCII bytes only; other
-  codepoints use glyph table lookup (may draw blank). No TTF/raster shaping.
-* Default `font_size` 32 if style.font_size < 0.
-* Advance per byte = `font_size + letter_spacing`. Width = `len * advance`
-  per line. Line height = `font_size * line_height * 1.15`.
+* Native TrueType rendering (embedded MIT Hack Regular/Bold default + user
+  `.ttf` fonts). UTF-8 codepoints (Latin-1, punctuation, arrows, etc.) render
+  from the active font; missing glyphs fall back to Hack.
+* Default `font_size` 32 if style.font_size < 0 (em size in px).
+* Advance per codepoint = real `hmtx` advance × `font_size/upem` + optional
+  `kern` + `letter_spacing`. Line height = `font_size * line_height * 1.15`.
 * No `size:` → intrinsic box computed at compile: max line width ×
   line count × line height (so anchor center/right work, and align works
   within intrinsic max width). Empty text → size 0×0.
@@ -322,8 +334,8 @@ animations:
   `duration` seconds. Characters reveal floor(p * total_chars); words reveal
   whole words; lines reveal whole lines. `p` clamps 0..1 (before start hidden
   unless duration 0 and t >= start).
-* `text_path`: glyphs placed along flattened path at advance intervals from
-  `text_path_offset`, top at `y - 0.8*font_size`, axis-aligned.
+* `text_path`: glyphs placed along flattened path at per-glyph advance
+  intervals from `text_path_offset`; path point is the baseline, axis-aligned.
 * Colours per span override base colour. `alpha` from object opacity multiplies.
 
 ## 9. Effects
@@ -496,5 +508,6 @@ Lint JSON entries `{severity, code, message}` with codes: `missing_asset`
 `check/info/assets/frame/render/snapshot/lint/doctor/docs`; flags:
 `--var k=v` (repeatable; also `--var=k=v`), `--strict`, `--permissive`,
 `--json` (lint), `--time`, `--output`, `--composition`, `--timeline`,
-`--at`, `--range`, `--samples`, `--format`, `--mp4`, `--quality`/`--speed`
-(accepted, ignored), `--batch` (MB301). Unknown `-` option → error.
+`--at`, `--range`, `--samples`, `--format`, `--mp4`, `--audio FILE`,
+`--quality`/`--speed` (accepted, ignored), `--batch` (MB301). Unknown `-`
+option → error.

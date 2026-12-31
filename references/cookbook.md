@@ -6,7 +6,7 @@ Every recipe is a complete or drop-in `video.yaml` fragment valid under
 assembled file, then `snapshot` / `render`.
 
 Remember: shapes without `size` default to 160×100; `position` places the
-`anchor`; text uses an embedded 8×8 bitmap font (`font_size` px cells,
+`anchor`; text uses native TrueType rendering (embedded MIT Hack default or user `.ttf` fonts; `font_size` is em px,
 advance = `font_size + letter_spacing`).
 
 ---

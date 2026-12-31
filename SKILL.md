@@ -7,10 +7,12 @@ description: >-
   deterministic frames, MP4 and a native 3D pass with no GPU/browser. Use for
   motionblood tasks: check/info/assets/frame/render/snapshot/lint/doctor/docs,
   `video.yaml` projects, compositions, timelines, components, variables,
-  expressions, effects, 2D camera, native 3D mesh/light scenes, bitmap-font
-  text, and diagnostic codes E001/E002/E030/E032/E090/E110/E111/MB114/MB201/
-  MB301. Covers MotionBlood limits (no preview/catalog/add/batch, characters/
-  rigs, physics, audio/video clips, audio_react, SSAA).
+  expressions, effects, 2D camera, native 3D mesh/light scenes, native
+  TrueType typography (embedded MIT Hack default + user .ttf fonts), native
+  WAV audio muxing into MP4, and diagnostic codes E001/E002/E030/E032/E090/
+  E110/E111/MB114/MB201/MB301. Covers MotionBlood limits (no preview/catalog/
+  add/batch, characters/rigs, physics, video clips, audio_react, SSAA,
+  compressed audio codecs).
 ---
 
 # MotionBlood video creation (MotionScript renderer in Blood)
@@ -26,12 +28,12 @@ native z-buffered 3D pass (`projection: perspective` + `mesh`/`light`).
 video.yaml → variables ${name} → includes merge → validate motionblood/v1
            → typed IR (strict/permissive) → evaluate(t) → 2D raster
            → optional native 3D pass behind 2D → camera → effects
-           → PNG/JPG/PPM frames | ffmpeg libx264 MP4
+           → PNG/JPG/PPM frames | native H.264 + PCM audio MP4
 ```
 
 Everything is deterministic: identical input → identical frames. Rendering
-uses an embedded 8×8 bitmap font, nearest-neighbour image sampling and
-box-blur approximations.
+uses a native TrueType glyph rasterizer (embedded MIT Hack default or user
+`.ttf` fonts), nearest-neighbour image sampling and box-blur approximations.
 
 **You almost never need the Blood source.** This skill plus its references
 contain the whole supported language. Study the syntax **once, narrowly**:
@@ -57,11 +59,14 @@ cd ~/personal/MotionBlood
 export PATH="$HOME/.local/bin:$PATH"       # Blood toolchain
 ls -l motionblood                          # if present, use it directly
 blood pkg fetch && blood test && blood build -o motionblood
-./motionblood doctor                        # version, ffmpeg availability
+./motionblood doctor                        # version, native MP4 encoder, project check
 ```
 
-`--mp4` shells to `ffmpeg` on PATH (`libx264`, `yuv420p`); PNG/JPEG/PPM
-frames work without ffmpeg. Blood 0.0.25+ is required to build.
+`--mp4` uses the built-in H.264/MP4 encoder (`mp4.blood`, Constrained
+Baseline, `yuv420p`, all-IDR) and native audio muxer (`audio.blood`, WAV PCM
+→ MP4 `sowt` track mixed from timeline audio clips / project `audio` asset /
+`--audio FILE`): **no ffmpeg or other runtime dependency**. Blood 0.0.25+ is
+required to build.
 
 Bundled runnable examples in the repo (all pass `check` and `lint`):
 
@@ -70,10 +75,6 @@ Bundled runnable examples in the repo (all pass `check` and `lint`):
 | `examples/demo/video.yaml` | camera zoom, gradients, star, expression orbit, text reveal, vignette+grain |
 | `examples/timeline/video.yaml` | two compositions on a timeline (`work_area`) |
 | `examples/full-schema/video.yaml` | broad 2D schema + components + variables + timeline + 3D composition + assets |
-| `examples/native-3d/video.yaml` | self-contained 3D orrery (sun, earth, moon, rings, floor, sky, bloom, lights) |
-| `examples/solar-system/video.yaml` | 2D procedural solar system |
-| `examples/walking-man/video.yaml` | FK-rigged procedural walk cycle with parallax |
-| `examples/motu-patlu/video.yaml`, `examples/motu-patlu-3d/video.yaml` | character walks |
 | `examples/showcase/{lumen,orbital,afterglow,wander}/video.yaml` | four 8s design films (gradients, space flyby, synthwave grid, paper-cut parallax) |
 | `examples/3d-solar-system/video.yaml` | native 3D solar system with four compositions |
 | `examples/graphics-typography/video.yaml` | shapes, gradients, patterns, SVG, paths, rich typography |
@@ -123,10 +124,13 @@ Verified behaviour:
 * `frame --output` is a **file** (default `frame.<ext>`); `render --output` is
   a **directory** (default `<project dir>/output`), writing
   `frame_000000.<ext>` … and with `--mp4` also `final.mp4`.
-* `render --mp4` encodes exactly the current frame count (`-frames:v`), so
-  stale higher-index frames from an earlier longer render are ignored. Odd
-  width/height are padded to even by ffmpeg's `pad=ceil(iw/2)*2:...` filter
-  (`yuv420p` needs even dimensions; even sizes are still recommended).
+* `render --mp4` encodes exactly the current frame count natively (every frame
+  is an IDR), so stale higher-index frames from an earlier longer render are
+  ignored. Odd width/height round up to even (`4:2:0` needs even dimensions;
+  even sizes are still recommended). Output is video-only H.264:
+  Constrained Baseline, `yuv420p`, CAVLC, BT.601 limited range; default
+  quality ≈ QP 26 (~1 MB for the 120-frame 640×360 demo, ~34 dB PSNR), encode
+  adds ~20 ms/frame at 640×360.
 * `--format`: `frame`/`render`/`snapshot` accept `png`, `jpg`/`jpeg`, `ppm`
   (`render` with PPM is the fast path for `--mp4`). An unsupported format is
   an error. `frame` default extension follows `--format`.
@@ -148,9 +152,10 @@ Verified behaviour:
   `keyframes`, and `render --batch` (the flag is rejected, never ignored).
   Unknown options and `--strict`+`--permissive` together are errors.
 * `--quality` / `--speed` are accepted for command-line compatibility and
-  ignored (ffmpeg encoding is fixed libx264/yuv420p).
-* `docs` prints built-in help; `doctor [PROJECT]` checks version, ffmpeg and
-  optionally compiles the project.
+  ignored (the native encoder uses fixed H.264 settings: Constrained
+  Baseline, `yuv420p`, QP 26).
+* `docs` prints built-in help; `doctor [PROJECT]` checks version, reports the
+  native MP4 encoder and optionally compiles the project.
 
 ---
 
@@ -193,11 +198,12 @@ structure, not copyrighted text or assets. Skip for purely creative briefs.
 ### 3.4 Write a compact plan first
 
 Cover: deliverable path, aspect/resolution, fps, duration, background,
-audio/narration need (remember MotionBlood does **not** mux audio; if sound is
-required render picture here or plan a separate mux); scene/timeline table
+audio/narration need (native WAV PCM audio muxing into MP4 is supported via
+timeline audio clips / project audio asset / `--audio FILE`; compressed codecs
+must be converted to WAV first); scene/timeline table
 (composition id, start, duration, purpose, exact on-screen copy, layout
-positions/sizes, safe margins); palette + typography (hex colours, font sizes
-— text uses the bitmap font); motion per element (`from`/`to`/keyframes with
+positions/sizes, safe margins); palette + typography (hex colours, font sizes,
+font choice — embedded Hack or a user `.ttf`); motion per element (`from`/`to`/keyframes with
 exact `start`, `duration`, `easing`); camera/effects; every asset path verified
 to exist. Sanity-check against the language rules: every effect parameter
 present, valid easing names, required fields, durations fit, timeline clips
@@ -269,9 +275,10 @@ PY
 | blank | text colour = background / empty text; `visible: false`; layer `opacity: 0`; object off-canvas; clip not covering time; wrong composition/timeline |
 | bbox smaller than expected | shape `size` missing (defaults 160×100); text `font_size` or `letter_spacing` small |
 | object at wrong place | `anchor` ≠ assumed; animated `x` in world space on a child; text alignment with explicit `size` |
-| blocky pixels | `pixelate` effect; bitmap font at large `font_size`; nearest-neighbour image scaling |
+| blocky pixels | `pixelate` effect; user font rendered at tiny size; nearest-neighbour image scaling |
 | soft/dark edges | heavy `gaussian_blur` radius, `vignette` amount, or missing `fill` (unfilled shapes draw nothing) |
-| MP4 missing/fails | `ffmpeg` not on PATH or output dir unwritable |
+| MP4 missing/fails | output dir unwritable, or canvas exceeds H.264 level limits (level is auto-chosen from MB count × fps) |
+| Audio missing in MP4 | no audio asset/clip or `--audio`; WAV must be PCM 8/16/24/32-bit |
 
 ---
 
@@ -280,7 +287,7 @@ PY
 ```
 my-video/
   video.yaml            # entrypoint
-  assets/               # images / svg / fonts (fonts are accepted but ignored geometrically)
+  assets/               # images / svg / .ttf fonts / .wav audio
   output/               # generated by render
 ```
 
@@ -329,7 +336,7 @@ Verify immediately: `motionblood check my-video/video.yaml`.
   (`position: [w/2, h/2]` centres an object).
 * `size: [w, h]` is local pixels. Shapes without `size` default to `160×100`.
   `text`, `image`, `svg`, `group`, `instance` without `size` get measured /
-  intrinsic sizes (text: measured bitmap-font box; image: native image size).
+  intrinsic sizes (text: measured with the active font's real metrics; image: native image size).
 * `rotation` spins around `pivot`, which defaults to the **anchor**. Add
   `pivot: center` to spin a shape in place when anchor is default.
 * `scale` multiplies **around `pivot`**; it does not change sibling layout.
@@ -661,13 +668,26 @@ include → `E000`.
 assets:
   logo: {type: svg,   src: "assets/logo.svg", preload: true}   # map form
   photo: {type: image, src: "assets/plate.jpg"}
+  brand: {type: font, src: "assets/Brand-Bold.ttf"}            # TrueType font
+  score: {type: audio, src: "assets/score.wav",
+          metadata: {gain_db: "0", fade_in: "0.2", fade_out: "0.5"}}
 # or list form: [{id: logo, type: svg, src: ...}]
+
+fonts:                              # optional family/weight registry
+  - {family: "Brand", weight: 700, asset: brand}
 ```
 
-Reference via `asset: logo` (resolved to base_dir + src) or direct `src:`.
-`assets` command and `lint` report missing files (`missing_asset` error).
-`style.font` / `fonts:` are accepted but text always renders with the embedded
-8×8 bitmap font.
+Reference images/SVGs via `asset: logo` (resolved to base_dir + src) or
+direct `src:`. Fonts resolve through `style.font: "@brand"` (asset id),
+`style.font: "assets/Brand-Bold.ttf"` (direct path, relative to project dir),
+or `style.font_family: "Brand"` + `style.font_weight: 700` through `fonts:`.
+Without a font, the embedded MIT **Hack** (Regular/Bold) default is used.
+User `.ttf` fonts are parsed and rasterized natively (TrueType `glyf`, no
+external libraries). Audio assets (`type: audio`, WAV PCM 8/16/24/32-bit) are
+muxed automatically into `final.mp4`: use timeline clip
+`{asset: score, start: 0s, duration: 6s}` or rely on the project's first audio
+asset; `render --audio FILE` overrides. `assets` command and `lint` report
+missing files (`missing_asset` error).
 
 ---
 
@@ -684,37 +704,43 @@ fields `color`, `color2`, `color3`, `spot_color`, `atmosphere`, `emissive`,
 `scale`, `bands`, `turbulence`, `opacity`, `double_sided`, `spot_lat`,
 `spot_lon`, `spot_radius`. Animatable 3D props use `.x/.y/.z` suffixes.
 Read `references/3d.md` before building a 3D scene; see
-`examples/native-3d/video.yaml`.
 
 ---
 
-## 11. Text & typography rules (bitmap font)
+## 11. Text & typography rules (native TrueType)
 
-* Embedded public-domain 8×8 bitmap font; **no TTF shaping**. `style.font`,
-  `fonts:` registry and `font_family/weight/fallbacks` are accepted/ignored
-  geometrically — glyphs are always the bitmap font. Only ASCII bitmap glyphs
-  exist (unknown codepoints draw blank boxes/nothing).
-* `font_size` = glyph cell height in px (default `32`); glyph width equals
-  `font_size` (square cells); character advance = `font_size +
-  letter_spacing`. Line height = `font_size * style.line_height * 1.15`
-  (default `line_height: 1.2`).
-* Budget width: `chars * (font_size + letter_spacing)`. Keep text inside
-  canvas margins; `lint` warns `text_overflow` when text exceeds an explicit
-  `size` width or `style.max_width` (and `wrap` is false).
-* Without `size:`, a text object gets an intrinsic measured box (max line
-  width × stacked line height), so `anchor: center/right/bottom` and
-  `align: center/right` work as expected. With explicit `size:`, the box is
-  your width/height; `align` positions lines inside it (centering needs box
-  ≥ text width), and `wrap: true` wraps words to the box or `max_width`.
+* **Default font: embedded Hack (MIT License)** Regular (weight < 600) and
+  Bold (weight ≥ 600), subset to Latin-1, general punctuation, arrows, math
+  signs and box drawing; UTF-8 input is decoded to codepoints.
+* **User fonts:** any TrueType `.ttf` (`glyf` simple/compound, `cmap` 4/6/12,
+  `hmtx`, optional `kern`): `assets: {id: {type: font, src: ...}}` +
+  `style.font: "@id"`, direct `style.font: "assets/Foo.ttf"`, or
+  `fonts: [{family, weight, asset}]` with `style.font_family` +
+  `style.font_weight`. Missing glyphs fall back to the embedded default; a
+  missing/unreadable font falls back to Hack. OpenType CFF `.otf`, variable
+  fonts, ligatures/GPOS shaping are not supported (basic `kern` is).
+* `font_size` = em size in px (default `32`); glyphs are anti-aliased vector
+  rasterizations (coverage cached per font/glyph/effective pixel size), so
+  text stays crisp when rotated or scaled by object/camera transforms.
+* Width/advance uses each glyph's real `hmtx` advance + optional `kern` +
+  `letter_spacing` px. Line height = `font_size * style.line_height * 1.15`
+  (default `line_height: 1.2`), baseline at `ascent` (~0.93 em for Hack).
+* Intrinsic text box (no `size:`): measured at compile with the active font's
+  real metrics (max line width × stacked line height), so `anchor:
+  center/right/bottom` and `align: center/right` work as expected. With
+  explicit `size:`, the box is your width/height; `align` positions lines
+  inside it, and `wrap: true` wraps words to the box or `max_width`.
+  `lint` warns `text_overflow` when text exceeds explicit `size` width or
+  `max_width` (and `wrap` is false).
 * `spans: [{text, color, font_size}]` render sequentially; newlines in a span
   break lines; a segment's font_size changes its own advance.
 * `text_reveal: {mode: characters|words|lines, start, duration}` progressively
-  reveals text (mode omitted/other = characters). Works with spans.
-* `text_path: "M ..."` + `text_path_offset` lays glyphs along a path (glyphs
-  are axis-aligned, top edge offset by `-0.8*font_size`).
+  reveals Unicode characters (mode omitted/other = characters). Works with
+  spans
+* `text_path: "M ..."` + `text_path_offset` lays glyphs along a path
+  (axis-aligned glyphs, path point = baseline).
 * Text colour: `style.color` (falls back to `style.fill` then white).
   `style.gradient`/`pattern` do not paint text.
-* Reveal and text_path count bytes (ASCII expected).
 * `type: text` objects can have children (they inherit text transform).
 
 ---
@@ -737,9 +763,11 @@ Diagnosed / skipped (not silently wrong):
 * Unknown/unsupported mesh primitive or malformed `mesh:`/`light:` →
   warning `MB114`, object skipped.
 * `preview`, `catalog`, `add`, `keyframes`, `--batch` → `MB301` error.
-* Video/audio clips, audio mixing, SSAA (rendered 1×), exact procedural-
-  texture parity, TTF fonts: not present. MotionBlood does not mux audio into
-  MP4 — render silent video and mux with ffmpeg externally if needed.
+* Video clips, SSAA (rendered 1×), exact procedural-texture parity,
+  compressed audio codecs (AAC/MP3/Opus), OpenType CFF `.otf`/variable fonts,
+  full shaping/ligatures: not present. Native TrueType `.ttf` fonts (default
+  embedded MIT Hack + user fonts) and native WAV PCM audio muxing into MP4
+  `sowt` audio tracks are supported — no ffmpeg needed.
 * Static `morph_path`/`morph` supported on `path` (same numeric count);
   composition-scope `motion_blur`, `displacement_map`, `directional_fade`,
   `rim_light`, `inner_shadow` validated but not applied; per-object effects
@@ -808,7 +836,7 @@ A non-trivial MP4 is more than a few hundred bytes and contains `moov`;
 | :-- | :-- |
 | `references/cheatsheet.md` | complete supported grammar, allowed-key lists, defaults, object/style/animation/effect/camera/3D/timeline/component fields, CLI, diagnostics |
 | `references/cookbook.md` | tested recipes: title card, kinetic text, gradients/glow, particles, path morph, timeline film, components, variables/—var, camera, effects stack, 3D orrery, images/svg |
-| `references/troubleshooting.md` | diagnostics + fixes, lint findings, blank frames, text/bitmap-font gotchas, effect/timing/3D pitfalls, unsupported features |
+| `references/troubleshooting.md` | diagnostics + fixes, lint findings, blank frames, font/text/audio gotchas, effect/timing/3D pitfalls, unsupported features |
 | `references/3d.md` | native 3D camera, primitives, tessellation, materials, lights, sky, bloom, example |
 | `references/full-schema-example.yaml` | self-contained strict-valid sample touching the supported 2D schema + 3D composition |
 

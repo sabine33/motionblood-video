@@ -49,7 +49,7 @@ Look up the diagnostic code or symptom, apply the fix once, re-run
 | `--strict and --permissive are mutually exclusive` | pick one |
 | `unknown option '--x'` | typo/flag not supported; `--quality`/`--speed` are accepted no-ops |
 | `error: no project file given` | pass PROJECT path |
-| `error: ffmpeg MP4 encode failed (is ffmpeg on PATH?)` | install ffmpeg (libx264); `motionblood doctor` checks it |
+| `error: native MP4 encode failed (could not write ...)` | output path unwritable/disk full; `--mp4` uses the built-in encoder (no ffmpeg needed) |
 | `cannot read project file` with `--batch`/`keyframes` | those verbs/flags are `MB301` — use supported verbs |
 
 ## 2. Lint findings
@@ -81,14 +81,14 @@ Compiler warnings (`MB201`, `W001`, ...) also appear as lint findings.
 | object missing | `parent:` typo → treated as root (W031) with parent-local coordinates; anchor wrong; child placed outside parent; layer order behind background | fix parent id, check `anchor`, `position` is in parent-local space, layer/object order (later on top) |
 | object at wrong size | shape missing `size` → 160×100; `scale` vs `size` confusion; `%` lengths resolve against parent box (canvas for root) | set explicit `size`; use camera for scene zoom, not group scale |
 | text starts at position instead of centered | old behavior; fixed in v1.0.0 via intrinsic box. If still misaligned: explicit `size` box narrower than text, or `align` expecting intrinsic vs box | remove `size` for auto intrinsic centering, or make box ≥ text width; `align` works within box width |
-| text clipped/wrapped oddly | `wrap: true` but no `size:`/`max_width`; `size` width in px vs bitmap advance; bitmap font is wide (`advance = font_size + letter_spacing`) | measure `chars * (font_size + letter_spacing)`; set `size: [width, 0]` and `wrap: true`; shrink font |
-| text missing characters | non-ASCII/Unicode text in bitmap font; `font_size` tiny (cells floor to 1px) | use ASCII; raise font size |
+| text clipped/wrapped oddly | `wrap: true` but no `size:`/`max_width`; `size` width in px smaller than the font's real advances | keep `size`/`max_width` wide enough for the active font, or let auto-size measure it; check with `lint` (`text_overflow`) |
+| text shows blank/fallback shapes | character missing from the selected custom font; CFF `.otf`/variable font unsupported | use a `.ttf` containing the glyph (or omit `font` to use embedded Hack); missing glyphs fall back to Hack |
 | image missing | asset not declared/path wrong; image decode unsupported format; no `style.fill` placeholder invisible | run `assets`/`lint`, use PNG/JPEG, add `style.fill` to see placeholder |
 | sprite wrong frame | `state:` string not numeric; `frame_w`/`frame_h` missing so frame = whole image; columns inferred from image width / frame_w | set `frame_w`, `frame_h`, `state: "2"` or `animation: "run"` (10 fps cycle) |
 | 3D scene black | no lights (lit materials black) or camera facing away / far plane / objects at origin inside near plane; material `backdrop`/emissive only exception | add point/ambient light, check `position`/`target`/`fov`/`far`, see `references/3d.md` |
 | 2D content hidden in perspective comp | perspective composition renders 3D pass then 2D layers; 2D objects use screen coords (identity camera) | place 2D overlays in screen coordinates |
 | timeline blank | clips don't cover time; `work_area` excludes; composition duration mismatch; `loop_mode` stopped via `loop_count` | check `info` timeline duration, clip start/duration, work_area; snapshot at t inside clips |
-| MP4 wrong length / stale | older frames left in output dir | fixed: ffmpeg encodes `-frames:v nframes`; clean dir if you inspect frames manually |
+| MP4 wrong length / stale | older frames left in output dir | fixed: native encoder encodes exactly `nframes` IDR frames; clean dir if you inspect frames manually |
 
 Measurement snippet when you cannot view images (also in `SKILL.md`):
 
@@ -160,15 +160,16 @@ PY
 * Effects apply in listed order after camera/3D; `glow` and `exposure` add
   light, bloom only exists for 3D camera (`camera.bloom`).
 
-## 6. Text/bitmap font gotchas
+## 6. Font/text gotchas
 
-* No TTF shaping: `font.ttf`, `fonts:`, `style.font`, `font_family/weight/
-  fallbacks` are ignored geometrically. All glyphs are the embedded 8×8
-  bitmap font; only ASCII glyphs are meaningful.
-* `font_size` is the glyph cell height in px; glyphs are square cells of
-  width `font_size`; advance is `font_size + letter_spacing`. Text is wide —
-  for a long headline reduce `font_size` or `letter_spacing`; budget
-  `chars * advance` against canvas width.
+* Native TrueType: embedded Hack (MIT) is the default (Regular/Bold, Latin-1,
+  punctuation, arrows, math, box drawing subset). User `.ttf` fonts render
+  whatever glyphs they contain (`assets` `type: font` + `font: "@id"`,
+  direct `style.font: "assets/Foo.ttf"`, or `fonts:` registry family/weight);
+  missing glyphs fall back to Hack. OpenType CFF `.otf`, variable fonts,
+  ligatures/GPOS shaping unsupported (basic `kern` supported).
+* `font_size` is the em size in px; advances come from the font's real
+  metrics + `letter_spacing`; line height `font_size * line_height * 1.15`.
 * Default `font_size` 32 when omitted; default line height `1.2` → line
   advance `font_size * 1.2 * 1.15`.
 * Without `size:`, intrinsic box = max line width × `lines * font_size *
@@ -224,21 +225,24 @@ PY
   labels are composition id or timeline id.
 * `render --timeline` with `work_area` renders only work area; fps frames
   count rounded `(end-start)*fps` min 1. Output always starts `frame_000000`.
-* `--mp4` requires `ffmpeg` on PATH and runs libx264/yuv420p; odd sizes are
-  padded by ffmpeg filter. `--quality`/`--speed` accepted but ignored.
+* `--mp4` uses the built-in H.264/MP4 encoder (Constrained Baseline, yuv420p,
+  all-IDR, QP 26) and native WAV PCM audio muxer — no ffmpeg dependency. Odd
+  sizes round up to even. `--quality`/`--speed` accepted but ignored.
 * `--batch`/`preview`/`catalog`/`add`/`keyframes` are deliberately `MB301`.
 * `--var` values are substituted textually into string scalars, including
   expressions/colours; quote values carefully in shell.
 * Projects that declare `characters`/`physics`/`audio_react` compile with only
   `MB201` warnings (unsupported blocks skipped); 2D and 3D content still
-  renders. Font assets are ignored geometrically because all text uses the
-  embedded bitmap font.
+  renders. Font assets/`fonts:`/`style.font*` are rendered natively (TrueType
+  `.ttf`; embedded MIT Hack default). Audio: WAV PCM assets/clips and
+  `--audio FILE` are muxed natively into MP4 as a PCM `sowt` track.
 
 ## 9. Performance notes
 
 * Speed-first CPU rasterizer; measured 640×360 @ 30 fps demo ~22 ms/frame
   PNG with effects, ~12 ms/frame PPM, ~10 ms/frame PNG without effects on a
-  2-core VM. Use `--format ppm` before `--mp4`.
+  2-core VM. `--format ppm --mp4` measured ~32 ms/frame total (render + PPM +
+  native H.264 encode) on the same machine.
 * Avoid giant blur radii + large canvases; image cache decodes each asset once
   per process; gradients/patterns evaluate only inside filled spans.
 * Prefer flattening many small shapes into `path` only if shape count hurts;
